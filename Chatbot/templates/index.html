@@ -71,6 +71,7 @@
   .composer{display:flex;padding:12px;border-top:1px solid rgba(255,255,255,0.04);gap:8px;align-items:center;background:transparent}
   .composer input{flex:1;padding:12px;border-radius:24px;border:1px solid rgba(0,0,0,0.06);font-size:1rem;background:rgba(255,255,255,0.02);color:var(--text)}
   .composer input::placeholder{color:var(--muted)}
+  .send-btn:disabled{opacity:.65;cursor:wait}
   .send-btn{background:var(--wh-green);color:#fff;padding:10px 14px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
   .muted{color:var(--muted);font-size:0.85rem}
   .typing{font-style:italic;color:var(--muted);padding:8px 12px;border-radius:12px;display:inline-block;background:rgba(0,0,0,0.03)}
@@ -106,7 +107,7 @@
       <!-- Composer - similar to WhatsApp input style -->
       <form id="chat-form" class="composer" aria-label="Send message form">
         <input id="message-input" type="text" autocomplete="off" placeholder="Type a message" aria-label="Message input" />
-        <button class="send-btn" aria-label="Send message" title="Send">➤</button>
+        <button id="send-message" type="submit" class="send-btn" aria-label="Send message" title="Send">➤</button>
       </form>
     </div>
   </div>
@@ -138,12 +139,17 @@
         .replaceAll("'", '&#039;');
     }
 
+    let sending = false;
+    const sendButton = document.getElementById('send-message');
+
     // Setup the form submit handler
     document.getElementById('chat-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       const input = document.getElementById('message-input');
       const message = input.value.trim();
-      if (!message) return;
+      if (!message || sending) return;
+      sending = true;
+      sendButton.disabled = true;
 
       // Show the user's message immediately
       appendMessage(message, 'user');
@@ -172,6 +178,9 @@
         // Network or unexpected error
         appendMessage('Network error: could not reach the server.', 'bot');
         console.error(err);
+      } finally {
+        sending = false;
+        sendButton.disabled = false;
       }
     });
 

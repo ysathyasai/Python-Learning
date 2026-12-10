@@ -79,6 +79,8 @@ jobs:
             /Chatbot/app.py
             /Chatbot/requirements.txt
             /Chatbot/test_chat.py
+            /Chatbot/templates/index.html
+            /Chatbot/test_chat_ui.cjs
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
@@ -94,3 +96,7 @@ jobs:
       - name: Run offline chatbot tests
         working-directory: Chatbot
         run: python -m unittest -v test_chat
+      - name: Run offline chatbot UI tests
+        run: |
+          node --version
+          node --test --test-reporter=tap Chatbot/test_chat_ui.cjs
