@@ -5,7 +5,12 @@ const { test } = require('node:test');
 const vm = require('node:vm');
 
 const html = fs.readFileSync(path.join(__dirname, 'templates', 'index.html'), 'utf8');
-const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const scriptTag = '<script id="chatbot-client">';
+const chunks = html.split(scriptTag);
+assert.equal(chunks.length, 2, 'expected one inline chatbot script');
+const closingTag = chunks[1].indexOf('</script>');
+assert.ok(closingTag >= 0, 'missing chatbot script closing tag');
+const script = chunks[1].slice(0, closingTag);
 
 function fixture(replies) {
     const input = { value: '', focus() {} };
