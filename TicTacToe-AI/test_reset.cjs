@@ -12,6 +12,8 @@ function element(classes = []) {
     const stored = new Set(classes);
     return {
         textContent: '',
+        attributes: new Map(),
+        setAttribute(name, value) { this.attributes.set(name, String(value)); },
         className: '',
         addEventListener() {},
         classList: {
@@ -189,4 +191,33 @@ test('Only one symbol selection is pending through the AI opener', async () => {
     assert.equal(cells[0].textContent, 'X');
     assert.equal(turn.textContent, 'Current turn: O');
     assert.ok(symbols.every(button => !button.disabled));
+});
+
+test('Board labels describe every square before play', () => {
+    const group = html.match(/<div[^>]*id="board"[^>]*>/)[0];
+    assert.match(group, /role="group"/);
+    assert.match(group, /aria-label="Tic-Tac-Toe board"/);
+    const tags = [...html.matchAll(/<button class="cell" data-index="(\d+)"[^>]*>/g)];
+    assert.equal(tags.length, 9);
+    tags.forEach(([tag, index], i) => {
+        assert.equal(Number(index), i);
+        const label = `Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}: empty`;
+        assert.ok(tag.includes(`aria-label="${label}"`), tag);
+    });
+});
+
+test('Board labels follow played marks and reset', async () => {
+    const next = ['X', 'O', ...blank.slice(2)];
+    const move = { url: '/make-move', reply: { json: async () => ({ board: next, gameOver: false, currentPlayer: 'X' }) } };
+    const { context, cells } = fixture([symbolSuccess(), move]);
+    await context.selectSymbol('X');
+    await context.handleCellClick(0);
+    assert.equal(cells[0].attributes.get('aria-label'), 'Row 1, column 1: X');
+    assert.equal(cells[1].attributes.get('aria-label'), 'Row 1, column 2: O');
+    assert.equal(cells[8].attributes.get('aria-label'), 'Row 3, column 3: empty');
+    context.resetGame();
+    cells.forEach((cell, i) => {
+        const label = `Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}: empty`;
+        assert.equal(cell.attributes.get('aria-label'), label);
+    });
 });
