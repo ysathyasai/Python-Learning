@@ -1,0 +1,2 @@
+# Direct dependency for the offline Flask test suite.
+Flask==3.1.3

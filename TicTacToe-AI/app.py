@@ -179,9 +179,8 @@ def make_move():
     
     # Scenario 1: AI makes the first move (e.g., if AI is 'X' and starts the game).
     if position is None:
-        # Check if the board is already full, which would mean no AI move is possible.
-        if '' not in board: 
-            return jsonify({'error': 'Board is full, cannot make AI move'})
+        if AI != 'X' or any(board):
+            return jsonify({'error': 'The AI can only open an empty game when playing X'}), 409
         
         # Get the best move for the AI using the minimax algorithm.
         ai_move = get_best_move(board)
