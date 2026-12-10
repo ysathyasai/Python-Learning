@@ -251,8 +251,11 @@ def chat():
     Expected JSON body: {"message": "..."}
     Response JSON: {"reply": "..."}
     """
-    data = request.get_json(force=True)
-    user_message = data.get('message', '')
+    data = request.get_json(silent=True)
+    message = data.get('message') if isinstance(data, dict) else None
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({'error': 'Please enter a message.'}), 400
+    user_message = message.strip()
 
     # Get the bot reply using the rule engine
     reply = get_bot_response(user_message)
