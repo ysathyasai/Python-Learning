@@ -25,7 +25,9 @@
     --bot:#FFFFFF;
     --text:#0f172a;
     --topbar-grad-start:#075E54;
-    --topbar-grad-end:#128C7E;
+    --topbar-grad-end:#086e61;
+    --send-border:#086e61;
+    --composer-focus:#075e54;
     --shell-bg:#ffffff;
   }
 
@@ -40,6 +42,8 @@
     --text:#e6eef8;
     --topbar-grad-start:#052b22;
     --topbar-grad-end:#0a6b5a;
+    --send-border:#06d755;
+    --composer-focus:#7af1ac;
     --shell-bg:#071013;
   }
   /* In dark mode use a solid topbar color (no gradient) for a consistent dark header */
@@ -50,12 +54,13 @@
   /* Left column (phone-like) */
   .phone{flex:1;display:flex;flex-direction:column}
   .topbar{background:linear-gradient(90deg,var(--topbar-grad-start),var(--topbar-grad-end));color:var(--text);padding:14px 16px;display:flex;align-items:center;gap:12px}
-  .topbar, .muted { color: var(--text); }
+  .topbar .muted { color:#dafff5; }
   /* Title should always be white for clear branding */
   .title { color: #ffffff !important; }
   .topbar .avatar{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text)}
   .mode-toggle{margin-left:auto;background:transparent;border:none;color:var(--text);cursor:pointer;font-size:1.1rem;padding:6px;border-radius:8px}
-  .mode-toggle:focus{outline:2px solid rgba(255,255,255,0.12)}
+  .mode-toggle:focus-visible{outline:2px solid #fff;outline-offset:2px}
+  .composer :focus-visible{outline:2px solid var(--composer-focus);outline-offset:2px}
   .topbar .title{font-size:1rem;font-weight:600}
   /* Messages container: use column flex so each message stacks vertically
     and spacing (gap) controls distance between messages. This ensures user
@@ -67,12 +72,13 @@
   .message{max-width:78%;padding:10px 12px;border-radius:12px;display:block;word-break:break-word;color:var(--text)}
   .message .time{display:block;font-size:11px;color:var(--muted);margin-top:8px;text-align:right}
   .message.bot{background:var(--bot);align-self:flex-start;border-bottom-left-radius:6px}
+  body:not(.dark) .message.user .time{color:#526174}
   .message.user{background:var(--user);align-self:flex-end;border-bottom-right-radius:6px}
   .composer{display:flex;padding:12px;border-top:1px solid rgba(255,255,255,0.04);gap:8px;align-items:center;background:transparent}
-  .composer input{flex:1;padding:12px;border-radius:24px;border:1px solid rgba(0,0,0,0.06);font-size:1rem;background:rgba(255,255,255,0.02);color:var(--text)}
+  .composer input{flex:1;min-width:0;padding:12px;border-radius:24px;border:1px solid rgba(0,0,0,0.06);font-size:1rem;background:rgba(255,255,255,0.02);color:var(--text)}
   .composer input::placeholder{color:var(--muted)}
   .send-btn:disabled{opacity:.65;cursor:wait}
-  .send-btn{background:var(--wh-green);color:#fff;padding:10px 14px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .send-btn{flex-shrink:0;background:var(--wh-green);color:#0f172a;padding:10px 14px;border-radius:50%;border:1px solid var(--send-border);cursor:pointer;display:flex;align-items:center;justify-content:center}
   .muted{color:var(--muted);font-size:0.85rem}
   .typing{font-style:italic;color:var(--muted);padding:8px 12px;border-radius:12px;display:inline-block;background:rgba(0,0,0,0.03)}
   /* Mobile-specific adjustments: make the chat shell full-height, tighten
