@@ -80,6 +80,24 @@ def run():
                     if width == 320:
                         box = page.locator("#send-message").bounding_box()
                         assert box["width"] >= 44 and box["height"] >= 44 and box["x"] + box["width"] <= width
+                if width == 320:
+                    positions = page.evaluate("""() => {
+                        const list = document.getElementById('messages');
+                        for (let i = 0; i < 30; i++) appendMessage('Earlier message ' + i);
+                        list.scrollTop = 100;
+                        const reading = list.scrollTop;
+                        appendMessage('New bot reply');
+                        const afterReply = list.scrollTop;
+                        list.scrollTop = list.scrollHeight - list.clientHeight - 10;
+                        appendMessage('Another reply');
+                        const afterFollow = list.scrollHeight - list.clientHeight - list.scrollTop;
+                        list.scrollTop = 100;
+                        appendMessage('New message from user', 'user');
+                        const afterSend = list.scrollHeight - list.clientHeight - list.scrollTop;
+                        return { reading, afterReply, afterFollow, afterSend };
+                    }""")
+                    assert positions == {"reading": 100, "afterReply": 100, "afterFollow": 0, "afterSend": 0}, positions
+                    print("Chromium kept earlier chat history in view and followed the latest when intended.")
                 page.close()
             browser.close()
             assert all(all(value >= minimum for value, minimum in zip(row, (4.5, 4.5, 3.0, 3.0, 4.5)))

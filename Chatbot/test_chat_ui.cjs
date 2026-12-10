@@ -22,6 +22,15 @@ function fixture(replies, storage = { getItem: () => null, setItem() {} }) {
     const timers = new Map();
     let timerId = 0;
     const bubbles = [];
+    const scroller = {
+        scrollTop: 0,
+        scrollHeight: 300,
+        clientHeight: 300,
+        appendChild(bubble) {
+            bubbles.push(bubble);
+            this.scrollHeight += 60;
+        }
+    };
     let submit;
     const form = { addEventListener(event, listener) {
         assert.equal(event, 'submit');
@@ -31,13 +40,13 @@ function fixture(replies, storage = { getItem: () => null, setItem() {} }) {
         'chat-form': form,
         'message-input': input,
         'send-message': button,
-        messages: { appendChild(bubble) { bubbles.push(bubble); } },
+        messages: scroller,
         'mode-toggle': {
             setAttribute(name, value) { attributes.set(name, value); },
             addEventListener(event, listener) { assert.equal(event, 'click'); toggleTheme = listener; }
         }
     };
-    vm.runInNewContext(script, {
+    const context = vm.createContext({
         document: {
             getElementById: id => elements[id],
             createElement: () => ({ children: [], append(...children) { this.children.push(...children); } }),
@@ -63,7 +72,8 @@ function fixture(replies, storage = { getItem: () => null, setItem() {} }) {
             return replies.shift()(opts);
         }
     });
-    return { input, button, requests, bubbles, timers, classes, attributes, toggleTheme, submit: () => submit({ preventDefault() {} }) };
+    vm.runInContext(script, context);
+    return { input, button, requests, bubbles, timers, classes, attributes, toggleTheme, context, scroller, submit: () => submit({ preventDefault() {} }) };
 }
 
 const response = reply => ({ ok: true, json: async () => ({ reply }) });
@@ -174,4 +184,21 @@ test('Dark mode restores and updates a saved preference when available', () => {
     toggleTheme();
     assert.equal(classes.has('dark'), false);
     assert.equal(values.get('chat_dark_mode'), '0');
+});
+
+test('A reply does not jump away from earlier messages', () => {
+    const { context, scroller, bubbles } = fixture([]);
+    for (let i = 0; i < 12; i++) context.appendMessage('Earlier note ' + i);
+    scroller.scrollTop = 170;
+    context.appendMessage('New reply');
+    assert.equal(scroller.scrollTop, 170);
+    assert.equal(bubbles.at(-1).children[0].textContent, 'New reply');
+
+    scroller.scrollTop = scroller.scrollHeight - scroller.clientHeight - 10;
+    context.appendMessage('Follow near the latest reply');
+    assert.equal(scroller.scrollTop, scroller.scrollHeight);
+
+    scroller.scrollTop = 170;
+    context.appendMessage('User chooses to send a message', 'user');
+    assert.equal(scroller.scrollTop, scroller.scrollHeight);
 });
