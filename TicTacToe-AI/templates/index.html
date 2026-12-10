@@ -238,6 +238,7 @@
         let playerSymbol = '';   // Stores the symbol chosen by the human player ('X' or 'O').
         let aiSymbol = '';       // Stores the symbol assigned to the AI player.
         let currentPlayer = '';  // Tracks whose turn it is ('X' or 'O').
+        let pendingMoveGeneration = null;
         let gameGeneration = 0; // Responses from earlier games must not update this screen.
         let gameActive = false;   // Boolean flag to indicate if the game is currently active.
         // Represents the current state of the Tic-Tac-Toe board, initialized as empty.
@@ -333,48 +334,57 @@
         async function handleCellClick(index) {
             const generation = gameGeneration;
             // Prevent moves if the game is not active, the cell is already occupied, or it's not the player's turn.
-            if (!gameActive || board[index] !== '' || currentPlayer !== playerSymbol) {
+            if (!gameActive || pendingMoveGeneration === generation ||
+                    board[index] !== '' || currentPlayer !== playerSymbol) {
                 return;
             }
 
-            document.querySelector('.loading').classList.add('active'); // Show loading indicator.
+            pendingMoveGeneration = generation;
+            try {
+                document.querySelector('.loading').classList.add('active'); // Show loading indicator.
 
-            // Send the player's move to the backend.
-            const response = await fetch('/make-move', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ position: index }) // Send the clicked cell's index.
-            });
-            const data = await response.json();
-            if (generation !== gameGeneration) return;
+                // Send the player's move to the backend.
+                const response = await fetch('/make-move', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ position: index }) // Send the clicked cell's index.
+                });
+                const data = await response.json();
+                if (generation !== gameGeneration) return;
 
-            document.querySelector('.loading').classList.remove('active'); // Hide loading indicator.
-
-            if (data.error) {
-                console.error('Error making move:', data.error);
-                return;
-            }
-
-            // Update the local board state based on the backend's response (includes player's and AI's move).
-            board = data.board;
-            updateBoardUI(); // Refresh the UI to show both moves.
-
-            // Check if the game is over after the moves.
-            if (data.gameOver) {
-                gameActive = false; // Deactivate the game.
-                // Display the appropriate status message (win, lose, or draw).
-                if (data.winner === playerSymbol) {
-                    showStatus('win');
-                } else if (data.winner === aiSymbol) {
-                    showStatus('lose');
-                } else {
-                    showStatus('draw');
+                if (data.error) {
+                    console.error('Error making move:', data.error);
+                    return;
                 }
-            } else {
-                currentPlayer = data.currentPlayer; // Update current player from backend for the next turn.
-                updateTurnInfo(); // Update turn display.
+
+                // Update the local board state based on the backend's response (includes player's and AI's move).
+                board = data.board;
+                updateBoardUI(); // Refresh the UI to show both moves.
+
+                // Check if the game is over after the moves.
+                if (data.gameOver) {
+                    gameActive = false; // Deactivate the game.
+                    // Display the appropriate status message (win, lose, or draw).
+                    if (data.winner === playerSymbol) {
+                        showStatus('win');
+                    } else if (data.winner === aiSymbol) {
+                        showStatus('lose');
+                    } else {
+                        showStatus('draw');
+                    }
+                } else {
+                    currentPlayer = data.currentPlayer; // Update current player from backend for the next turn.
+                    updateTurnInfo(); // Update turn display.
+                }
+            } finally {
+                if (pendingMoveGeneration === generation) {
+                    pendingMoveGeneration = null;
+                    if (generation === gameGeneration) {
+                        document.querySelector('.loading').classList.remove('active');
+                    }
+                }
             }
         }
 

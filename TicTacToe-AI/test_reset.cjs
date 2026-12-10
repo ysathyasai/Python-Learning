@@ -23,6 +23,7 @@ function element(classes = []) {
 }
 
 function fixture(responses) {
+    const calls = [];
     const cells = blank.map(() => element());
     const selection = element(['active']);
     const loading = element();
@@ -36,6 +37,7 @@ function fixture(responses) {
     const context = vm.createContext({
         document, console,
         fetch(url) {
+            calls.push(url);
             const next = responses.shift();
             assert.ok(next, 'unexpected request ' + url);
             assert.equal(url, next.url);
@@ -43,7 +45,7 @@ function fixture(responses) {
         }
     });
     vm.runInContext(script, context);
-    return { cells, selection, loading, outcome, turn, context };
+    return { calls, cells, selection, loading, outcome, turn, context };
 }
 
 function delayed(url) {
@@ -97,4 +99,27 @@ test('A late AI opener cannot overwrite the next game', async () => {
     assert.deepEqual(cells.map(cell => cell.textContent), blank);
     assert.equal(selection.classList.contains('active'), false);
     assert.equal(turn.textContent, 'Current turn: X');
+});
+
+test('One move request is sent while a turn is pending', async () => {
+    const pending = delayed('/make-move');
+    const first = ['X', 'O', ...blank.slice(2)];
+    const next = [...first.slice(0, 2), 'X', 'O', ...blank.slice(4)];
+    const second = { url: '/make-move',
+        reply: { json: async () => ({ board: next, gameOver: false, currentPlayer: 'X' }) } };
+    const { context, cells, calls, loading } = fixture([symbolSuccess(), pending, second]);
+    await context.selectSymbol('X');
+    const active = context.handleCellClick(0);
+    await pending.ready;
+    await context.handleCellClick(2);
+    assert.equal(calls.filter(url => url === '/make-move').length, 1);
+    assert.equal(loading.classList.contains('active'), true);
+    pending.complete({ board: first, gameOver: false, currentPlayer: 'X' });
+    await active;
+    assert.deepEqual(cells.map(cell => cell.textContent), first);
+    assert.equal(loading.classList.contains('active'), false);
+
+    await context.handleCellClick(2);
+    assert.equal(calls.filter(url => url === '/make-move').length, 2);
+    assert.deepEqual(cells.map(cell => cell.textContent), next);
 });
