@@ -61,7 +61,13 @@
             transition: transform 0.2s, background 0.3s;
         }
 
-        .btn:hover {
+        .symbol-selection button:disabled {
+            opacity: 0.65;
+            cursor: wait;
+            transform: none;
+        }
+
+        .btn:not(:disabled):hover {
             background: #2a5298;
             transform: translateY(-2px);
         }
@@ -240,13 +246,23 @@
         let aiSymbol = '';       // Stores the symbol assigned to the AI player.
         let currentPlayer = '';  // Tracks whose turn it is ('X' or 'O').
         let pendingMoveGeneration = null;
+        let startingGeneration = null;
         let gameGeneration = 0; // Responses from earlier games must not update this screen.
         let gameActive = false;   // Boolean flag to indicate if the game is currently active.
         // Represents the current state of the Tic-Tac-Toe board, initialized as empty.
         let board = ['', '', '', '', '', '', '', '', ''];
 
+        function setSymbolButtonsDisabled(disabled) {
+            document.querySelectorAll('.symbol-selection button').forEach(button => {
+                button.disabled = disabled;
+            });
+        }
+
         async function selectSymbol(symbol) {
             const generation = gameGeneration;
+            if (startingGeneration === generation || gameActive) return;
+            startingGeneration = generation;
+            setSymbolButtonsDisabled(true);
             playerSymbol = symbol;
             aiSymbol = symbol === 'X' ? 'O' : 'X';
             
@@ -314,6 +330,8 @@
                 showGameError('Could not start the game. Choose a symbol again.');
             } finally {
                 if (generation === gameGeneration) {
+                    startingGeneration = null;
+                    setSymbolButtonsDisabled(false);
                     document.querySelector('.loading').classList.remove('active');
                 }
             }
@@ -430,6 +448,8 @@
 
         function resetGame() {
             gameGeneration += 1;
+            startingGeneration = null;
+            setSymbolButtonsDisabled(false);
             // Reset all game-related variables to their initial states.
             board = ['', '', '', '', '', '', '', '', ''];
             gameActive = false;
