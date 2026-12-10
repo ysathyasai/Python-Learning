@@ -75,3 +75,28 @@ class BrowserGameTests(unittest.TestCase):
         self.assertEqual(continue_other.json["board"][free_other], "O")
         self.assertEqual(continue_other.json["board"].count("X"), 2)
         self.assertEqual(continue_other.json["currentPlayer"], "O")
+
+
+class FinishedGameTests(unittest.TestCase):
+    def test_finished_game_keeps_its_board_and_result(self):
+        for moves, winner in (([0, 1, 3], "O"), ([0, 1, 6, 5, 8], "tie")):
+            with self.subTest(winner=winner):
+                client = app.test_client()
+                self.assertEqual(client.post("/set-symbol", json={"symbol": "X"}).status_code, 200)
+                for position in moves:
+                    ended = client.post("/make-move", json={"position": position})
+                    self.assertEqual(ended.status_code, 200)
+                final = ended.json
+                self.assertTrue(final["gameOver"])
+                self.assertEqual(final["winner"], winner)
+                self.assertIsNone(final["currentPlayer"])
+                click = final["board"].index("") if "" in final["board"] else 0
+                for payload in ({"position": click}, {}):
+                    stale = client.post("/make-move", json=payload)
+                    self.assertEqual(stale.status_code, 200)
+                    self.assertEqual(stale.json, final)
+                    self.assertNotIn("Set-Cookie", stale.headers)
+                self.assertEqual(client.post("/set-symbol", json={"symbol": "X"}).status_code, 200)
+                new = client.post("/make-move", json={"position": 0}).json
+                self.assertFalse(new["gameOver"])
+                self.assertEqual(new["board"].count("X"), 1)
