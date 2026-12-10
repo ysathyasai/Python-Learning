@@ -128,7 +128,8 @@
             display: block;
         }
 
-        .status.lose {
+        .status.lose,
+        .status.error {
             background: #f8d7da;
             color: #721c24;
             display: block;
@@ -222,7 +223,7 @@
         </div>
 
         <div class="loading"></div>
-        <div class="status" id="status"></div>
+        <div class="status" id="status" role="status"></div>
 
         <div class="game-info">
             <p id="turn-info">Choose your symbol to start</p>
@@ -249,62 +250,72 @@
             playerSymbol = symbol;
             aiSymbol = symbol === 'X' ? 'O' : 'X';
             
-            // Send the chosen symbol to the backend to initialize the game state.
-            const response = await fetch('/set-symbol', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ symbol: playerSymbol })
-            });
-            const data = await response.json();
-            if (generation !== gameGeneration) return;
+            clearGameStatus();
+            try {
+                // Send the chosen symbol to the backend to initialize the game state.
+                const response = await fetch('/set-symbol', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ symbol: playerSymbol })
+                });
+                const data = await response.json();
+                if (generation !== gameGeneration) return;
 
-            if (data.success) {
-                gameActive = true; // Set game to active.
-                currentPlayer = 'X'; // Tic-Tac-Toe traditionally starts with 'X'.
-                // Hide the symbol selection interface.
-                document.querySelector('.symbol-selection').classList.remove('active');
-                updateTurnInfo(); // Update the turn display.
+                if (response.ok && data.success) {
+                    gameActive = true; // Set game to active.
+                    currentPlayer = 'X'; // Tic-Tac-Toe traditionally starts with 'X'.
+                    // Hide the symbol selection interface.
+                    document.querySelector('.symbol-selection').classList.remove('active');
+                    updateTurnInfo(); // Update the turn display.
                 
-                // If AI is 'X', it makes the first move.
-                if (aiSymbol === 'X') {
-                    document.querySelector('.loading').classList.add('active'); // Show loading indicator.
-                    // Request the AI's first move from the backend.
-                    const aiResponse = await fetch('/make-move', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                        },
-                        body: JSON.stringify({}) // Empty body signals AI-initiated move.
-                    });
-                    const aiData = await aiResponse.json();
-                    if (generation !== gameGeneration) return;
-                    document.querySelector('.loading').classList.remove('active'); // Hide loading indicator.
-
-                    if (aiData.error) {
-                        console.error('Error during AI first move:', aiData.error);
-                        return;
-                    }
-                    board = aiData.board; // Update the local board state with AI's move.
-                    updateBoardUI();      // Refresh the UI to show AI's move.
-                    // Check if the game ended after AI's first move (unlikely but possible in complex games).
-                    if (aiData.gameOver) {
-                        gameActive = false;
-                        if (aiData.winner === playerSymbol) {
-                            showStatus('win');
-                        } else if (aiData.winner === aiSymbol) {
-                            showStatus('lose');
-                        } else {
-                            showStatus('draw');
+                    // If AI is 'X', it makes the first move.
+                    if (aiSymbol === 'X') {
+                        document.querySelector('.loading').classList.add('active'); // Show loading indicator.
+                        // Request the AI's first move from the backend.
+                        const aiResponse = await fetch('/make-move', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({}) // Empty body signals AI-initiated move.
+                        });
+                        const aiData = await aiResponse.json();
+                        if (generation !== gameGeneration) return;
+                        if (!aiResponse.ok || aiData.error) {
+                            throw new Error('AI opening move failed');
                         }
-                    } else {
-                        currentPlayer = aiData.currentPlayer; // Update current player from backend.
-                        updateTurnInfo(); // Update turn display.
+                        board = aiData.board; // Update the local board state with AI's move.
+                        updateBoardUI();      // Refresh the UI to show AI's move.
+                        // Check if the game ended after AI's first move (unlikely but possible in complex games).
+                        if (aiData.gameOver) {
+                            gameActive = false;
+                            if (aiData.winner === playerSymbol) {
+                                showStatus('win');
+                            } else if (aiData.winner === aiSymbol) {
+                                showStatus('lose');
+                            } else {
+                                showStatus('draw');
+                            }
+                        } else {
+                            currentPlayer = aiData.currentPlayer; // Update current player from backend.
+                            updateTurnInfo(); // Update turn display.
+                        }
                     }
+                } else {
+                    throw new Error('Symbol selection failed');
                 }
-            } else {
-                console.error('Failed to set symbol:', data.error);
+            } catch {
+                if (generation !== gameGeneration) return;
+                gameActive = false;
+                document.querySelector('.symbol-selection').classList.add('active');
+                updateTurnInfo();
+                showGameError('Could not start the game. Choose a symbol again.');
+            } finally {
+                if (generation === gameGeneration) {
+                    document.querySelector('.loading').classList.remove('active');
+                }
             }
         }
 
@@ -340,6 +351,7 @@
             }
 
             pendingMoveGeneration = generation;
+            clearGameStatus();
             try {
                 document.querySelector('.loading').classList.add('active'); // Show loading indicator.
 
@@ -354,9 +366,8 @@
                 const data = await response.json();
                 if (generation !== gameGeneration) return;
 
-                if (data.error) {
-                    console.error('Error making move:', data.error);
-                    return;
+                if (!response.ok || data.error) {
+                    throw new Error('Move request failed');
                 }
 
                 // Update the local board state based on the backend's response (includes player's and AI's move).
@@ -378,6 +389,10 @@
                     currentPlayer = data.currentPlayer; // Update current player from backend for the next turn.
                     updateTurnInfo(); // Update turn display.
                 }
+            } catch {
+                if (generation === gameGeneration) {
+                    showGameError('Could not confirm the move. Try again or choose New Game.');
+                }
             } finally {
                 if (pendingMoveGeneration === generation) {
                     pendingMoveGeneration = null;
@@ -386,6 +401,18 @@
                     }
                 }
             }
+        }
+
+        function clearGameStatus() {
+            const status = document.getElementById('status');
+            status.className = 'status';
+            status.textContent = '';
+        }
+
+        function showGameError(message) {
+            const status = document.getElementById('status');
+            status.className = 'status error';
+            status.textContent = message;
         }
 
         function showStatus(result) {
@@ -412,9 +439,7 @@
             updateBoardUI(); // Clear the board visually.
             // Show the symbol selection interface again.
             document.querySelector('.symbol-selection').classList.add('active');
-            const status = document.getElementById('status');
-            status.className = 'status';
-            status.textContent = '';
+            clearGameStatus();
             document.querySelector('.loading').classList.remove('active');
             updateTurnInfo(); // Reset turn info display.
         }
