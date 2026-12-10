@@ -1,5 +1,9 @@
+from pathlib import Path
+import runpy
 import unittest
 from unittest.mock import patch
+
+from flask import Flask
 
 from app import app
 
@@ -66,3 +70,10 @@ class ChatInputTests(unittest.TestCase):
                 result = self.client.post("/chat", json={"message": message})
                 self.assertEqual(result.status_code, 200)
                 self.assertEqual(result.json, {"reply": expected})
+
+
+class DirectLaunchTests(unittest.TestCase):
+    def test_direct_launch_is_loopback_and_debug_off(self):
+        with patch.object(Flask, "run", autospec=True) as run:
+            namespace = runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")
+        run.assert_called_once_with(namespace["app"], host="127.0.0.1", port=5000, debug=False)

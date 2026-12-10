@@ -18,7 +18,7 @@ python -m pip install -r requirements.txt
 python -m flask --app app run --host 127.0.0.1 --port 5000
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and try **Hello**, **Tell me a joke**, or **What is 3 + 4?**. Use a different port if 5000 is busy. This development server is for local use.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and try **Hello**, **Tell me a joke**, or **What is 3 + 4?**. Use a different port if 5000 is busy. This development server is for local use. `python app.py` also listens only on your computer, with debug mode off.
 
 ## How it works
 

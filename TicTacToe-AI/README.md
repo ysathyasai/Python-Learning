@@ -48,7 +48,9 @@ Follow these steps to set up and run the game locally:
 
 3.  **Access the Game:**
 
-    Open your web browser and navigate to `http://localhost:5000`.
+    Open your web browser and navigate to `http://127.0.0.1:5000`.
+
+The direct launcher only listens on your computer and leaves debug mode off. Use the Flask CLI if you need a different local port.
 
 ## The Algorithm: Minimax with Alpha-Beta Pruning
 

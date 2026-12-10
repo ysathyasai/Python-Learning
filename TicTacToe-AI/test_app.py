@@ -1,4 +1,9 @@
+from pathlib import Path
+import runpy
 import unittest
+from unittest.mock import patch
+
+from flask import Flask
 
 from app import app
 
@@ -100,3 +105,10 @@ class FinishedGameTests(unittest.TestCase):
                 new = client.post("/make-move", json={"position": 0}).json
                 self.assertFalse(new["gameOver"])
                 self.assertEqual(new["board"].count("X"), 1)
+
+
+class DirectLaunchTests(unittest.TestCase):
+    def test_direct_launch_is_loopback_and_debug_off(self):
+        with patch.object(Flask, "run", autospec=True) as run:
+            namespace = runpy.run_path(str(Path(__file__).with_name("app.py")), run_name="__main__")
+        run.assert_called_once_with(namespace["app"], host="127.0.0.1", port=5000, debug=False)
