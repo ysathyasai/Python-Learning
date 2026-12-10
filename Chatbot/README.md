@@ -1,57 +1,38 @@
-# Simple Rule-based Chatbot
+# Local Rule-Based Chatbot
 
-A compact Flask web app implementing a rules-only chatbot. The bot logic lives
-in `app.py` and uses an ordered set of inline checks (if/elif/else) and shared
-response pools so replies are fast and deterministic.
+A small Flask demo for learning text matching and building a chat UI. The first matching rule handles the message. Some rules choose different phrases from built-in lists, so the same question can get different wording. The app runs locally and does not use a language model, an external AI service, or an API key.
 
-## 🎯 Objectives
-- Understand how rule-based systems work.  
-- Implement basic text processing and pattern matching.  
-- Learn how to build an interactive chatbot.  
+## Run it
 
-## Contents
+From the repository root:
 
-- `app.py` — Flask app with the `get_bot_response()` rule engine (rules-only).
-- `templates/index.html` — minimal browser UI for interacting with the bot.
-- `requirements.txt` — Python dependencies.
-
-## Quick start
-1. Create and activate a virtualenv, then install deps:
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-python3 -m pip install -r requirements.txt
+```sh
+cd Chatbot
+python -m venv .venv
 ```
 
-2. Run the app:
+Activate the environment with `source .venv/bin/activate` on macOS or Linux, or `.venv\Scripts\Activate.ps1` in PowerShell. Then run:
 
-```bash
-python3 app.py
+```sh
+python -m pip install -r requirements.txt
+python -m flask --app app run --host 127.0.0.1 --port 5000
 ```
 
-3. Open the UI in your browser:
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000) and try **Hello**, **Tell me a joke**, or **What is 3 + 4?**. Use a different port if 5000 is busy. This development server is for local use.
 
-- http://localhost:5000 (local)
-- Use your container/IDE port preview if running remotely.
+## How it works
 
-## How responses are chosen
+- `app.py` contains the ordered rules and the Flask routes.
+- `templates/index.html` sends messages and displays replies as text.
+- `POST /chat` accepts JSON such as `{"message": "What is 3 + 4?"}`. A valid message returns `{"reply": "..."}`; a missing or blank message returns HTTP 400 with `{"error": "Please enter a message."}`.
 
-- Messages are normalized (lowercased) and matched against an ordered list of
-  built-in rules in `get_bot_response()`.
-- Responses are drawn from module-level pools (greetings, jokes, advice, etc.).
-- A math helper evaluates simple binary expressions like `a + b`, `a - b`,
-  `a * b`, and `a / b` (division-by-zero is handled safely).
-- The first matching rule wins — ordering is important when you add rules.
+## Run the offline tests
 
-Safety
+From `Chatbot/` with the environment active:
 
-- The frontend inserts replies as plain text to avoid XSS. If you enable HTML
-	rendering, sanitize responses (for example with DOMPurify) and only render
-	trusted content.
+```sh
+python -m unittest -v test_chat
+node --test test_chat_ui.cjs
+```
 
-# Minimal contract
-
-- Input: plain text message via the web UI or POST `/chat` with JSON
-	`{ "message": "..." }`.
-- Output: JSON `{ "reply": "..." }`.
+The Node checks use a mock page and fake fetch. GitHub Actions also runs a real Chrome check against the demo on loopback.
