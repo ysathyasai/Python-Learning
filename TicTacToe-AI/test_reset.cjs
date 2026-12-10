@@ -25,13 +25,15 @@ function element(classes = []) {
 function fixture(responses) {
     const calls = [];
     const cells = blank.map(() => element());
+    const symbols = [element(), element()];
+    symbols.forEach(button => button.disabled = false);
     const selection = element(['active']);
     const loading = element();
     const outcome = element();
     const turn = element();
     const document = {
         querySelector: key => ({ '.symbol-selection': selection, '.loading': loading })[key],
-        querySelectorAll: () => cells,
+        querySelectorAll: key => key === '.symbol-selection button' ? symbols : cells,
         getElementById: key => ({ status: outcome, 'turn-info': turn })[key]
     };
     const context = vm.createContext({
@@ -45,7 +47,7 @@ function fixture(responses) {
         }
     });
     vm.runInContext(script, context);
-    return { calls, cells, selection, loading, outcome, turn, context };
+    return { calls, cells, symbols, selection, loading, outcome, turn, context };
 }
 
 function delayed(url) {
@@ -165,4 +167,26 @@ test('An old failure cannot interrupt the new game', async () => {
     assert.equal(selection.classList.contains('active'), false);
     assert.equal(outcome.textContent, '');
     assert.equal(turn.textContent, 'Current turn: X');
+});
+
+test('Only one symbol selection is pending through the AI opener', async () => {
+    const start = delayed('/set-symbol');
+    const opener = delayed('/make-move');
+    const { context, calls, cells, symbols, turn } = fixture([start, opener]);
+    const first = context.selectSymbol('O');
+    await start.ready;
+    const beforeOpener = context.selectSymbol('X');
+    assert.equal(calls.filter(url => url === '/set-symbol').length, 1);
+    assert.ok(symbols.every(button => button.disabled));
+    start.complete({ success: true });
+    await opener.ready;
+    const whileOpening = context.selectSymbol('X');
+    assert.equal(calls.filter(url => url === '/set-symbol').length, 1);
+    assert.ok(symbols.every(button => button.disabled));
+    opener.complete({ board: ['X', ...blank.slice(1)], gameOver: false, currentPlayer: 'O' });
+    await Promise.all([first, beforeOpener, whileOpening]);
+    assert.deepEqual(calls, ['/set-symbol', '/make-move']);
+    assert.equal(cells[0].textContent, 'X');
+    assert.equal(turn.textContent, 'Current turn: O');
+    assert.ok(symbols.every(button => !button.disabled));
 });
