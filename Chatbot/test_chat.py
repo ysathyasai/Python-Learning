@@ -37,3 +37,17 @@ class ChatInputTests(unittest.TestCase):
         example = self.client.post("/chat", json={"message": "What is 3 + 4?"})
         self.assertEqual(example.status_code, 200)
         self.assertRegex(example.json["reply"], r"(?<!\d)7(?!\d)")
+
+    def test_explicit_echo_preserves_casing_and_takes_precedence(self):
+        for message, expected in (
+            ("Repeat after me Hello, NASA!", "Hello, NASA!"),
+            ("SAY Python & Tea", "Python & Tea"),
+            ("outside people say this in conversation", None),
+        ):
+            with self.subTest(message=message):
+                result = self.client.post("/chat", json={"message": message})
+                self.assertEqual(result.status_code, 200)
+                if expected is None:
+                    self.assertFalse(result.json["reply"].startswith("You asked me to say:"))
+                else:
+                    self.assertEqual(result.json["reply"], f"You asked me to say: {expected}")
