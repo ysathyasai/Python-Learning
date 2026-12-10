@@ -124,6 +124,7 @@
     // Helper: create a message bubble and append it to the messages container
     function appendMessage(text, sender='bot') {
       const messages = document.getElementById('messages');
+      const nearEnd = messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 24;
       const bubble = document.createElement('div');
       bubble.className = 'message ' + sender; // 'message bot' or 'message user'
 
@@ -135,7 +136,9 @@
       time.textContent = new Date().toLocaleTimeString();
       bubble.append(content, time);
       messages.appendChild(bubble);
-      messages.scrollTop = messages.scrollHeight;
+      if (sender === 'user' || nearEnd) {
+        messages.scrollTop = messages.scrollHeight;
+      }
     }
 
     const CHAT_TIMEOUT_MS = 10000;
