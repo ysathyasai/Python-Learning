@@ -27,7 +27,7 @@ function fixture(replies) {
     vm.runInNewContext(script, {
         document: {
             getElementById: id => elements[id],
-            createElement: () => ({}),
+            createElement: () => ({ children: [], append(...children) { this.children.push(...children); } }),
             body: { classList: { remove() {} } }
         },
         localStorage: { getItem: () => null },
@@ -66,8 +66,8 @@ test('Slow chat preserves reply order and the next draft', async () => {
     await submit();
     assert.deepEqual(requests, ['First question', 'Second question']);
     assert.deepEqual(bubbles.map(b => b.className), ['message user', 'message bot', 'message user', 'message bot']);
-    assert.match(bubbles[1].innerHTML, /First reply/);
-    assert.match(bubbles[3].innerHTML, /Second reply/);
+    assert.equal(bubbles[1].children[0].textContent, 'First reply');
+    assert.equal(bubbles[3].children[0].textContent, 'Second reply');
 });
 
 test('Chat send unlocks after HTTP or network failure', async () => {

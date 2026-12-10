@@ -121,22 +121,15 @@
       const bubble = document.createElement('div');
       bubble.className = 'message ' + sender; // 'message bot' or 'message user'
 
-      // Include a timestamp for small UX nicety
-      const time = new Date().toLocaleTimeString();
-      bubble.innerHTML = `<div class="text">${escapeHtml(text)}</div><div class="time">${time}</div>`;
-
+      const content = document.createElement('div');
+      content.className = 'text';
+      content.textContent = text;
+      const time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = new Date().toLocaleTimeString();
+      bubble.append(content, time);
       messages.appendChild(bubble);
-      messages.scrollTop = messages.scrollHeight; // auto-scroll to the latest message
-    }
-
-    // Simple HTML escape to avoid injection when showing messages
-    function escapeHtml(unsafe) {
-      return unsafe
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#039;');
+      messages.scrollTop = messages.scrollHeight;
     }
 
     let sending = false;
