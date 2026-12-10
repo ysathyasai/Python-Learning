@@ -1,15 +1,17 @@
-from flask import Flask, render_template, request, jsonify
 import math
+import os
+import secrets
+
+from flask import Flask, render_template, request, jsonify, session
 
 app = Flask(__name__)
 
-# The game board, represented as a list of 9 strings.
-# Each element can be '', 'X', or 'O'.
-board = ['' for _ in range(9)]
-# Global variables to store the symbols for the human player and the AI.
-# These are initialized with defaults but can be changed by the player.
-HUMAN = 'X'  # Default human player symbol
-AI = 'O'     # Default AI player symbol
+app.config.update(
+    SECRET_KEY=os.environ.get("TICTACTOE_SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_NAME="tictactoe_session",
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+
 
 def check_winner(board):
     """
@@ -152,84 +154,53 @@ def home():
 
 @app.route('/set-symbol', methods=['POST'])
 def set_symbol():
-    """
-    Handles the player's choice of symbol (X or O).
-    Updates the global HUMAN and AI symbols and resets the game board.
-    
-    Expects a JSON payload with a 'symbol' key (e.g., {"symbol": "X"}).
-    Returns a JSON response indicating success.
-    """
-    global HUMAN, AI, board # Declare global to modify the module-level variables.
-    HUMAN = request.json['symbol'] # Get the chosen symbol from the request.
-    AI = 'O' if HUMAN == 'X' else 'X' # Assign the opposite symbol to the AI.
-    board = ['' for _ in range(9)] # Reset the board for a new game.
+    """Choose a mark and begin a fresh game for this browser."""
+    payload = request.get_json(silent=True)
+    symbol = payload.get('symbol') if isinstance(payload, dict) else None
+    if symbol not in ('X', 'O'):
+        return jsonify({'error': 'Choose X or O'}), 400
+    session['human'] = symbol
+    session['board'] = [''] * 9
     return jsonify({'success': True})
+
+
+def game_response(board, human_symbol):
+    session['board'] = board  # Reassign so Flask knows the session changed.
+    winner = check_winner(board)
+    return jsonify({
+        'board': board,
+        'gameOver': winner is not None,
+        'winner': winner,
+        'currentPlayer': human_symbol if winner is None else None,
+    })
+
 
 @app.route('/make-move', methods=['POST'])
 def make_move():
-    """
-    Handles a player's move or an AI-initiated first move.
-    
-    If 'position' is provided in the JSON payload, it's a human player's move.
-    If 'position' is None, it signifies an AI's first move (e.g., if AI is 'X').
-    
-    Updates the board, checks for game-ending conditions, and if the game is still
-    ongoing, calculates and makes the AI's counter-move.
-    
-    Returns a JSON response with the updated board state, game over status, winner,
-    and the current player for the next turn.
-    """
+    """Apply a player move or the AI's opening move to this browser's game."""
+    human_symbol = session.get('human')
+    if human_symbol is None:
+        return jsonify({'error': 'Choose a symbol to start'}), 409
+    ai_symbol = 'O' if human_symbol == 'X' else 'X'
+    board = list(session['board'])
     position = request.json.get('position')
-    
-    # Scenario 1: AI makes the first move (e.g., if AI is 'X' and starts the game).
-    if position is None:
-        if AI != 'X' or any(board):
-            return jsonify({'error': 'The AI can only open an empty game when playing X'}), 409
-        
-        # Get the best move for the AI using the minimax algorithm.
-        ai_move = get_best_move(board, AI)
-        if ai_move is not None:
-            board[ai_move] = AI # Apply the AI's move to the board.
-        
-        # Return the updated game state to the frontend.
-        return jsonify({
-            'board': board,
-            'gameOver': check_winner(board) is not None,
-            'winner': check_winner(board),
-            'currentPlayer': HUMAN if check_winner(board) is None else None # If game not over, it's human's turn.
-        })
 
-    # Scenario 2: Human player makes a move.
-    position = int(position) # Convert the position from string to integer.
-    
-    # Validate the move: ensure the chosen cell is empty.
-    if board[position] == '':
-        board[position] = HUMAN # Apply the human's move to the board.
-        
-        # After human's move, check if they won or if it's a tie.
-        if check_winner(board):
-            return jsonify({
-                'board': board,
-                'gameOver': True,
-                'winner': check_winner(board),
-                'currentPlayer': None # Game is over, no current player.
-            })
-            
-        # If the game is not over, it's the AI's turn to make a counter-move.
-        ai_move = get_best_move(board, AI)
-        if ai_move is not None:
-            board[ai_move] = AI # Apply the AI's move.
-            
-        # Return the updated game state after AI's move to the frontend.
-        return jsonify({
-            'board': board,
-            'gameOver': check_winner(board) is not None,
-            'winner': check_winner(board),
-            'currentPlayer': HUMAN if check_winner(board) is None else None # If game not over, it's human's turn.
-        })
-    
-    # If the human tried to make an invalid move (e.g., clicked on an occupied cell).
-    return jsonify({'error': 'Invalid move'})
+    if position is None:
+        if ai_symbol != 'X' or any(board):
+            return jsonify({'error': 'The AI can only open an empty game when playing X'}), 409
+    else:
+        position = int(position)
+        if board[position] != '':
+            return jsonify({'error': 'Invalid move'})
+        board[position] = human_symbol
+        if check_winner(board) is not None:
+            return game_response(board, human_symbol)
+
+    ai_move = get_best_move(board, ai_symbol)
+    if ai_move is not None:
+        board[ai_move] = ai_symbol
+    return game_response(board, human_symbol)
+
 
 # Entry point for running the Flask application.
 if __name__ == '__main__':

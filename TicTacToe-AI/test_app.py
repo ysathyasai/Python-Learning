@@ -46,3 +46,32 @@ class OpeningMoveTests(unittest.TestCase):
             self.assertEqual(opened.status_code, 200)
             self.assertEqual(opened.json["board"].count("X"), 1)
             self.assertEqual(opened.json["board"].count("O"), 0)
+
+
+class BrowserGameTests(unittest.TestCase):
+    def test_two_browsers_keep_their_own_marks_and_board(self):
+        first = app.test_client()
+        second = app.test_client()
+
+        self.assertEqual(first.post("/set-symbol", json={"symbol": "X"}).status_code, 200)
+        opening = first.post("/make-move", json={"position": 0}).json
+        self.assertEqual(opening["board"][0], "X")
+
+        self.assertEqual(second.post("/set-symbol", json={"symbol": "O"}).status_code, 200)
+        other = second.post("/make-move", json={}).json
+        self.assertEqual(other["board"].count("X"), 1)
+
+        free_first = opening["board"].index("")
+        continue_first = first.post("/make-move", json={"position": free_first})
+        self.assertEqual(continue_first.status_code, 200)
+        self.assertEqual(continue_first.json["board"][0], "X")
+        self.assertEqual(continue_first.json["board"][free_first], "X")
+        self.assertEqual(continue_first.json["currentPlayer"], "X")
+
+        self.assertEqual(first.post("/set-symbol", json={"symbol": "X"}).status_code, 200)
+        free_other = other["board"].index("")
+        continue_other = second.post("/make-move", json={"position": free_other})
+        self.assertEqual(continue_other.status_code, 200)
+        self.assertEqual(continue_other.json["board"][free_other], "O")
+        self.assertEqual(continue_other.json["board"].count("X"), 2)
+        self.assertEqual(continue_other.json["currentPlayer"], "O")

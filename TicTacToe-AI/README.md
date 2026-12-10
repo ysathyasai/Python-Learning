@@ -59,3 +59,7 @@ To enhance performance, **Alpha-Beta Pruning** is integrated. This optimization 
 ## Contributions
 
 Feel free to submit issues, feature requests, or contribute to the codebase. All contributions are welcome!
+
+## Browser game state
+
+The selected mark and board are stored in a signed Flask session for each browser; no account or database is required. Tabs sharing the same browser cookie also share a game. The local demo generates a random signing key on startup, so restarting it resets existing games. If you run multiple workers or want sessions to survive restarts, set the same strong, private `TICTACTOE_SECRET_KEY` in each process; do not commit it.
