@@ -46,16 +46,18 @@ def get_available_moves(board):
     """Return list of empty positions on the board"""
     return [i for i, spot in enumerate(board) if spot == '']
 
-def minimax(board, depth, is_maximizing, alpha, beta):
+def minimax(board, is_maximizing, alpha, beta, ai_symbol, human_symbol):
     """
     Implements the Minimax algorithm with Alpha-Beta pruning to find the optimal move.
     This function recursively evaluates all possible game states.
 
     Args:
-        board (list): The current state of the Tic-Tac-Toe board.
-        depth (int): The current depth in the game tree (number of moves made).
+        board (sequence): The current Tic-Tac-Toe board, left untouched.
+        ai_symbol (str): The mark to play, X or O.
         is_maximizing (bool): True if it's the AI's turn (maximizing player), False if it's the human's turn (minimizing player).
         alpha (float): The best score that the maximizer currently can guarantee at this level or above.
+        ai_symbol (str): The AI mark.
+        human_symbol (str): The opposite mark.
         beta (float): The best score that the minimizer currently can guarantee at this level or above.
 
     Returns:
@@ -66,9 +68,9 @@ def minimax(board, depth, is_maximizing, alpha, beta):
     result = check_winner(board)
     
     # Base cases: If the game has ended, return the corresponding score.
-    if result == AI:
+    if result == ai_symbol:
         return 1  # AI wins, return a positive score
-    elif result == HUMAN:
+    elif result == human_symbol:
         return -1 # Human wins, return a negative score
     elif result == 'tie':
         return 0  # It's a tie, return a neutral score
@@ -78,9 +80,9 @@ def minimax(board, depth, is_maximizing, alpha, beta):
         best_score = -math.inf # Initialize best_score to negative infinity
         # Iterate through all available moves.
         for move in get_available_moves(board):
-            board[move] = AI # Make the move for the AI
+            board[move] = ai_symbol # Make the move for the AI
             # Recursively call minimax for the next turn (minimizing player).
-            score = minimax(board, depth + 1, False, alpha, beta)
+            score = minimax(board, False, alpha, beta, ai_symbol, human_symbol)
             board[move] = ''   # Undo the move (backtrack) for exploring other branches
             best_score = max(score, best_score) # Update best_score with the maximum score found
             alpha = max(alpha, best_score)       # Update alpha (maximizer's best option)
@@ -95,9 +97,9 @@ def minimax(board, depth, is_maximizing, alpha, beta):
         best_score = math.inf  # Initialize best_score to positive infinity
         # Iterate through all available moves.
         for move in get_available_moves(board):
-            board[move] = HUMAN # Make the move for the human
+            board[move] = human_symbol # Make the move for the human
             # Recursively call minimax for the next turn (maximizing player).
-            score = minimax(board, depth + 1, True, alpha, beta)
+            score = minimax(board, True, alpha, beta, ai_symbol, human_symbol)
             board[move] = ''    # Undo the move (backtrack)
             best_score = min(score, best_score) # Update best_score with the minimum score found
             beta = min(beta, best_score)        # Update beta (minimizer's best option)
@@ -108,27 +110,29 @@ def minimax(board, depth, is_maximizing, alpha, beta):
                 break
         return best_score
 
-def get_best_move(board):
+def get_best_move(board, ai_symbol):
     """
     Determines the best possible move for the AI player using the minimax algorithm.
     It iterates through all available moves, simulates each move, and evaluates it
     using the minimax function to find the move that yields the highest score for the AI.
 
     Args:
-        board (list): The current state of the Tic-Tac-Toe board.
+        board (sequence): The current Tic-Tac-Toe board, left untouched.
+        ai_symbol (str): The mark to play, X or O.
 
     Returns:
         int: The index of the best move for the AI.
     """
-    best_score = -math.inf # Initialize best_score to negative infinity to ensure any valid score is greater.
+    human_symbol = "O" if ai_symbol == "X" else "X"
+    board = list(board)  # Search mutations stay on a private copy.
+    best_score = -math.inf
     best_move = None       # Initialize best_move to None.
     
     # Iterate over all empty spots on the board.
     for move in get_available_moves(board):
-        board[move] = AI # Simulate making the AI's move.
+        board[move] = ai_symbol # Simulate making the AI's move.
         # Call minimax to evaluate this move. We assume the human will play optimally (minimizing).
-        # The depth is 0 as this is the initial call for a potential move.
-        score = minimax(board, 0, False, -math.inf, math.inf)
+        score = minimax(board, False, -math.inf, math.inf, ai_symbol, human_symbol)
         board[move] = ''   # Undo the move to restore the board to its original state for the next iteration.
         
         # If the score from this move is better than the current best_score, update best_score and best_move.
@@ -183,7 +187,7 @@ def make_move():
             return jsonify({'error': 'The AI can only open an empty game when playing X'}), 409
         
         # Get the best move for the AI using the minimax algorithm.
-        ai_move = get_best_move(board)
+        ai_move = get_best_move(board, AI)
         if ai_move is not None:
             board[ai_move] = AI # Apply the AI's move to the board.
         
@@ -212,7 +216,7 @@ def make_move():
             })
             
         # If the game is not over, it's the AI's turn to make a counter-move.
-        ai_move = get_best_move(board)
+        ai_move = get_best_move(board, AI)
         if ai_move is not None:
             board[ai_move] = AI # Apply the AI's move.
             

@@ -47,6 +47,7 @@ jobs:
           sparse-checkout: |
             /TicTacToe-AI/app.py
             /TicTacToe-AI/test_app.py
+            /TicTacToe-AI/test_search.py
             /TicTacToe-AI/requirements-test.txt
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
@@ -62,4 +63,4 @@ jobs:
           python -m pip install --only-binary=:all: -r TicTacToe-AI/requirements-test.txt
       - name: Run offline game API tests
         working-directory: TicTacToe-AI
-        run: python -m unittest -v test_app
+        run: python -m unittest -v test_app test_search
