@@ -29,3 +29,11 @@ class ChatInputTests(unittest.TestCase):
         self.assertEqual(set(response.json), {"reply"})
         self.assertIsInstance(response.json["reply"], str)
         self.assertTrue(response.json["reply"].strip())
+
+    def test_quick_start_page_and_math_example(self):
+        page = self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(b"Local rule-based demo", page.data)
+        example = self.client.post("/chat", json={"message": "What is 3 + 4?"})
+        self.assertEqual(example.status_code, 200)
+        self.assertRegex(example.json["reply"], r"(?<!\d)7(?!\d)")
