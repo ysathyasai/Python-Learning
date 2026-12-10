@@ -238,11 +238,13 @@
         let playerSymbol = '';   // Stores the symbol chosen by the human player ('X' or 'O').
         let aiSymbol = '';       // Stores the symbol assigned to the AI player.
         let currentPlayer = '';  // Tracks whose turn it is ('X' or 'O').
+        let gameGeneration = 0; // Responses from earlier games must not update this screen.
         let gameActive = false;   // Boolean flag to indicate if the game is currently active.
         // Represents the current state of the Tic-Tac-Toe board, initialized as empty.
         let board = ['', '', '', '', '', '', '', '', ''];
 
         async function selectSymbol(symbol) {
+            const generation = gameGeneration;
             playerSymbol = symbol;
             aiSymbol = symbol === 'X' ? 'O' : 'X';
             
@@ -255,6 +257,7 @@
                 body: JSON.stringify({ symbol: playerSymbol })
             });
             const data = await response.json();
+            if (generation !== gameGeneration) return;
 
             if (data.success) {
                 gameActive = true; // Set game to active.
@@ -275,6 +278,7 @@
                         body: JSON.stringify({}) // Empty body signals AI-initiated move.
                     });
                     const aiData = await aiResponse.json();
+                    if (generation !== gameGeneration) return;
                     document.querySelector('.loading').classList.remove('active'); // Hide loading indicator.
 
                     if (aiData.error) {
@@ -327,6 +331,7 @@
         }
 
         async function handleCellClick(index) {
+            const generation = gameGeneration;
             // Prevent moves if the game is not active, the cell is already occupied, or it's not the player's turn.
             if (!gameActive || board[index] !== '' || currentPlayer !== playerSymbol) {
                 return;
@@ -343,6 +348,7 @@
                 body: JSON.stringify({ position: index }) // Send the clicked cell's index.
             });
             const data = await response.json();
+            if (generation !== gameGeneration) return;
 
             document.querySelector('.loading').classList.remove('active'); // Hide loading indicator.
 
@@ -386,6 +392,7 @@
         }
 
         function resetGame() {
+            gameGeneration += 1;
             // Reset all game-related variables to their initial states.
             board = ['', '', '', '', '', '', '', '', ''];
             gameActive = false;
@@ -395,7 +402,10 @@
             updateBoardUI(); // Clear the board visually.
             // Show the symbol selection interface again.
             document.querySelector('.symbol-selection').classList.add('active');
-            document.getElementById('status').className = 'status'; // Clear status message.
+            const status = document.getElementById('status');
+            status.className = 'status';
+            status.textContent = '';
+            document.querySelector('.loading').classList.remove('active');
             updateTurnInfo(); // Reset turn info display.
         }
 

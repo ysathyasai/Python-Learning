@@ -1,0 +1,100 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { test } = require('node:test');
+const vm = require('node:vm');
+
+const html = fs.readFileSync(path.join(__dirname, 'templates', 'index.html'), 'utf8');
+const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const blank = Array(9).fill('');
+
+function element(classes = []) {
+    const stored = new Set(classes);
+    return {
+        textContent: '',
+        className: '',
+        addEventListener() {},
+        classList: {
+            add(name) { stored.add(name); },
+            remove(name) { stored.delete(name); },
+            contains(name) { return stored.has(name); }
+        }
+    };
+}
+
+function fixture(responses) {
+    const cells = blank.map(() => element());
+    const selection = element(['active']);
+    const loading = element();
+    const outcome = element();
+    const turn = element();
+    const document = {
+        querySelector: key => ({ '.symbol-selection': selection, '.loading': loading })[key],
+        querySelectorAll: () => cells,
+        getElementById: key => ({ status: outcome, 'turn-info': turn })[key]
+    };
+    const context = vm.createContext({
+        document, console,
+        fetch(url) {
+            const next = responses.shift();
+            assert.ok(next, 'unexpected request ' + url);
+            assert.equal(url, next.url);
+            return next.reply;
+        }
+    });
+    vm.runInContext(script, context);
+    return { cells, selection, loading, outcome, turn, context };
+}
+
+function delayed(url) {
+    let resolve;
+    let started;
+    const ready = new Promise(done => { started = done; });
+    const response = new Promise(done => { resolve = done; });
+    return { url, get reply() { started(); return response; }, ready,
+        complete(data) { resolve({ json: async () => data }); } };
+}
+
+const symbolSuccess = () => ({ url: '/set-symbol', reply: { json: async () => ({ success: true }) } });
+
+test('New Game ignores a late symbol selection', async () => {
+    const pending = delayed('/set-symbol');
+    const { context, selection, turn } = fixture([pending]);
+    const oldGame = context.selectSymbol('X');
+    await pending.ready;
+    context.resetGame();
+    pending.complete({ success: true });
+    await oldGame;
+    assert.equal(selection.classList.contains('active'), true);
+    assert.equal(turn.textContent, 'Choose your symbol to start');
+});
+
+test('New Game clears and keeps the board clear after a late move', async () => {
+    const pending = delayed('/make-move');
+    const { context, cells, loading, outcome, turn } = fixture([symbolSuccess(), pending]);
+    await context.selectSymbol('X');
+    const oldMove = context.handleCellClick(0);
+    await pending.ready;
+    outcome.textContent = 'Old status';
+    context.resetGame();
+    pending.complete({ board: ['X', ...blank.slice(1)], gameOver: false, currentPlayer: 'X' });
+    await oldMove;
+    assert.deepEqual(cells.map(cell => cell.textContent), blank);
+    assert.equal(loading.classList.contains('active'), false);
+    assert.equal(outcome.textContent, '');
+    assert.equal(turn.textContent, 'Choose your symbol to start');
+});
+
+test('A late AI opener cannot overwrite the next game', async () => {
+    const pending = delayed('/make-move');
+    const { context, cells, selection, turn } = fixture([symbolSuccess(), pending, symbolSuccess()]);
+    const oldGame = context.selectSymbol('O');
+    await pending.ready;
+    context.resetGame();
+    await context.selectSymbol('X');
+    pending.complete({ board: ['X', ...blank.slice(1)], gameOver: false, currentPlayer: 'O' });
+    await oldGame;
+    assert.deepEqual(cells.map(cell => cell.textContent), blank);
+    assert.equal(selection.classList.contains('active'), false);
+    assert.equal(turn.textContent, 'Current turn: X');
+});
