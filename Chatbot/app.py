@@ -90,8 +90,11 @@ def get_bot_response(message: str) -> str:
         "Code is like humor. When you have to explain it, it’s bad. — Cory House",
     ]
 
-    # prepare matchers used by some branches
-    math_match = re.search(r"what(?:'s| is)?\s+(-?\d+(?:\.\d+)?)\s*([+\-*/x×])\s*(-?\d+(?:\.\d+)?)", msg)
+    math_prefix = r"(?:what(?:'s| is)?|calculate)"
+    number = r"[+-]?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
+    math_match = re.fullmatch(
+        rf"{math_prefix}\s+({number})\s*([+\-*/x×])\s*({number})\s*[?!.]?", msg
+    )
 
     # 1) Greetings
     if re.search(r"\b(hi|hello|hey|hiya|good\s(morning|afternoon|evening))\b", msg):
@@ -170,6 +173,9 @@ def get_bot_response(message: str) -> str:
             return f"The answer is {res}."
         except Exception:
             return "I couldn't compute that — maybe check the numbers?"
+
+    elif re.match(rf"{math_prefix}\s+(?=[+\-.0-9])", msg):
+        return "Try one operation, for example: Calculate 3 + 4."
 
     # 14) Ask for help or capabilities
     elif re.search(r"\b(help|what can you do|capabilities|features|commands)\b", msg):

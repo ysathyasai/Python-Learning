@@ -51,3 +51,18 @@ class ChatInputTests(unittest.TestCase):
                     self.assertFalse(result.json["reply"].startswith("You asked me to say:"))
                 else:
                     self.assertEqual(result.json["reply"], f"You asked me to say: {expected}")
+
+    def test_arithmetic_requires_one_complete_two_operand_expression(self):
+        valid = {
+            "calculate 7*8": "The answer is 56.",
+            "Calculate -3.5 × 2!": "The answer is -7.",
+            "What is 2 + 4?": "The answer is 6.",
+            "What is 1 / 0?": "I can't divide by zero.",
+            "calculate 2 + 3 * 4": "Try one operation, for example: Calculate 3 + 4.",
+            "What is 2 + 3 * 4?": "Try one operation, for example: Calculate 3 + 4.",
+        }
+        for message, expected in valid.items():
+            with self.subTest(message=message):
+                result = self.client.post("/chat", json={"message": message})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json, {"reply": expected})
