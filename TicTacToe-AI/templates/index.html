@@ -67,6 +67,12 @@
             transform: none;
         }
 
+        .btn:focus-visible,
+        .cell:focus-visible {
+            outline: 3px solid #2a5298;
+            outline-offset: 3px;
+        }
+
         .btn:not(:disabled):hover {
             background: #2a5298;
             transform: translateY(-2px);
@@ -261,6 +267,9 @@
         async function selectSymbol(symbol) {
             const generation = gameGeneration;
             if (startingGeneration === generation || gameActive) return;
+            const startFocus = document.activeElement;
+            const symbolButtons = Array.from(document.querySelectorAll('.symbol-selection button'));
+            const originatedInChoice = startFocus === document.body || symbolButtons.includes(startFocus);
             startingGeneration = generation;
             setSymbolButtonsDisabled(true);
             playerSymbol = symbol;
@@ -333,6 +342,15 @@
                     startingGeneration = null;
                     setSymbolButtonsDisabled(false);
                     document.querySelector('.loading').classList.remove('active');
+                    if (originatedInChoice && (document.activeElement === startFocus ||
+                            document.activeElement === document.body)) {
+                        const open = board.indexOf('');
+                        if (gameActive && open !== -1) {
+                            document.querySelectorAll('.cell')[open]?.focus();
+                        } else if (document.querySelector('.symbol-selection').classList.contains('active')) {
+                            symbolButtons[0]?.focus();
+                        }
+                    }
                 }
             }
         }
@@ -465,6 +483,7 @@
             clearGameStatus();
             document.querySelector('.loading').classList.remove('active');
             updateTurnInfo(); // Reset turn info display.
+            document.querySelectorAll('.symbol-selection button')[0]?.focus();
         }
 
         // Add click event listeners to all cell buttons on the board.

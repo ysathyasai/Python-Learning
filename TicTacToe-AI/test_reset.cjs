@@ -33,11 +33,18 @@ function fixture(responses) {
     const loading = element();
     const outcome = element();
     const turn = element();
+    const body = element();
     const document = {
+        body, activeElement: body,
         querySelector: key => ({ '.symbol-selection': selection, '.loading': loading })[key],
         querySelectorAll: key => key === '.symbol-selection button' ? symbols : cells,
         getElementById: key => ({ status: outcome, 'turn-info': turn })[key]
     };
+    [...cells, ...symbols].forEach(control => {
+        control.focus = () => {
+            if (!control.disabled) document.activeElement = control;
+        };
+    });
     const context = vm.createContext({
         document, console,
         fetch(url) {
@@ -49,7 +56,7 @@ function fixture(responses) {
         }
     });
     vm.runInContext(script, context);
-    return { calls, cells, symbols, selection, loading, outcome, turn, context };
+    return { calls, cells, symbols, selection, loading, outcome, turn, context, document };
 }
 
 function delayed(url) {
@@ -220,4 +227,44 @@ test('Board labels follow played marks and reset', async () => {
         const label = `Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}: empty`;
         assert.equal(cell.attributes.get('aria-label'), label);
     });
+});
+
+test('Focus follows the first open square and returns to symbol choice', async () => {
+    for (const symbol of ['X', 'O']) {
+        const started = { url: '/make-move',
+            reply: { json: async () => ({ board: ['X', ...blank.slice(1)], gameOver: false, currentPlayer: 'O' }) } };
+        const { context, symbols, cells, document } = fixture(
+            symbol === 'X' ? [symbolSuccess()] : [symbolSuccess(), started]
+        );
+        symbols[symbol === 'X' ? 0 : 1].focus();
+        await context.selectSymbol(symbol);
+        assert.equal(document.activeElement, cells[symbol === 'X' ? 0 : 1]);
+        context.resetGame();
+        assert.equal(document.activeElement, symbols[0]);
+    }
+});
+
+test('Pending and stale choices respect where focus moved', async () => {
+    const pending = delayed('/set-symbol');
+    const { context, symbols, document } = fixture([pending]);
+    symbols[0].focus();
+    const started = context.selectSymbol('X');
+    await pending.ready;
+    const outside = element();
+    document.activeElement = outside;
+    pending.complete({ success: true });
+    await started;
+    assert.equal(document.activeElement, outside);
+
+    const old = delayed('/set-symbol');
+    const next = fixture([old, symbolSuccess()]);
+    next.symbols[0].focus();
+    const outdated = next.context.selectSymbol('X');
+    await old.ready;
+    next.context.resetGame();
+    await next.context.selectSymbol('X');
+    next.cells[4].focus();
+    old.complete({ success: true });
+    await outdated;
+    assert.equal(next.document.activeElement, next.cells[4]);
 });
