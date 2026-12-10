@@ -205,8 +205,5 @@ def make_move():
     return game_response(board, human_symbol, save=True)
 
 
-# Entry point for running the Flask application.
 if __name__ == '__main__':
-    # Run the Flask app in debug mode, accessible from any IP address on port 5000.
-    # debug=True allows for automatic reloading on code changes and provides a debugger.
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(host="127.0.0.1", port=5000, debug=False)

@@ -270,9 +270,5 @@ def chat():
     return jsonify({'reply': reply})
 
 
-# Run the Flask development server when invoked directly. In production you would use a WSGI server.
 if __name__ == '__main__':
-    # Debug mode is useful during development. Remove debug=True in production.
-    # Start the server and listen on all interfaces so the app is reachable from
-    # forwarded ports or other machines on the network.
-    app.run(debug=True, host="0.0.0.0", port=5000)
+    app.run(host="127.0.0.1", port=5000, debug=False)
