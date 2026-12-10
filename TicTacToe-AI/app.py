@@ -164,8 +164,9 @@ def set_symbol():
     return jsonify({'success': True})
 
 
-def game_response(board, human_symbol):
-    session['board'] = board  # Reassign so Flask knows the session changed.
+def game_response(board, human_symbol, *, save=False):
+    if save:
+        session['board'] = board  # Reassign so Flask knows the session changed.
     winner = check_winner(board)
     return jsonify({
         'board': board,
@@ -183,6 +184,8 @@ def make_move():
         return jsonify({'error': 'Choose a symbol to start'}), 409
     ai_symbol = 'O' if human_symbol == 'X' else 'X'
     board = list(session['board'])
+    if check_winner(board) is not None:
+        return game_response(board, human_symbol)
     position = request.json.get('position')
 
     if position is None:
@@ -194,12 +197,12 @@ def make_move():
             return jsonify({'error': 'Invalid move'})
         board[position] = human_symbol
         if check_winner(board) is not None:
-            return game_response(board, human_symbol)
+            return game_response(board, human_symbol, save=True)
 
     ai_move = get_best_move(board, ai_symbol)
     if ai_move is not None:
         board[ai_move] = ai_symbol
-    return game_response(board, human_symbol)
+    return game_response(board, human_symbol, save=True)
 
 
 # Entry point for running the Flask application.
