@@ -16,6 +16,8 @@ function fixture(replies) {
     const input = { value: '', focus() {} };
     const button = { disabled: false };
     const requests = [];
+    const timers = new Map();
+    let timerId = 0;
     const bubbles = [];
     let submit;
     const form = { addEventListener(event, listener) {
@@ -38,14 +40,20 @@ function fixture(replies) {
         localStorage: { getItem: () => null },
         window: { addEventListener() {} },
         console: { error() {} },
+        AbortController,
+        setTimeout(task, delay) {
+            timers.set(++timerId, { task, delay });
+            return timerId;
+        },
+        clearTimeout(id) { timers.delete(id); },
         fetch(url, opts) {
             assert.equal(url, '/chat');
             requests.push(JSON.parse(opts.body).message);
             assert.ok(replies.length, 'unexpected send');
-            return replies.shift()();
+            return replies.shift()(opts);
         }
     });
-    return { input, button, requests, bubbles, submit: () => submit({ preventDefault() {} }) };
+    return { input, button, requests, bubbles, timers, submit: () => submit({ preventDefault() {} }) };
 }
 
 const response = reply => ({ ok: true, json: async () => ({ reply }) });
@@ -53,7 +61,7 @@ const response = reply => ({ ok: true, json: async () => ({ reply }) });
 test('Slow chat preserves reply order and the next draft', async () => {
     let finish;
     const pending = new Promise(resolve => { finish = resolve; });
-    const { input, button, requests, bubbles, submit } = fixture([
+    const { input, button, requests, bubbles, timers, submit } = fixture([
         () => pending, () => Promise.resolve(response('Second reply'))
     ]);
     input.value = 'First question';
@@ -68,6 +76,7 @@ test('Slow chat preserves reply order and the next draft', async () => {
     await first;
     assert.equal(button.disabled, false);
     assert.equal(input.value, 'Second question');
+    assert.equal(timers.size, 0);
     await submit();
     assert.deepEqual(requests, ['First question', 'Second question']);
     assert.deepEqual(bubbles.map(b => b.className), ['message user', 'message bot', 'message user', 'message bot']);
@@ -88,5 +97,41 @@ test('Chat send unlocks after HTTP or network failure', async () => {
         assert.deepEqual(requests, ['Initial question']);
         await submit();
         assert.deepEqual(requests, ['Initial question', 'My next draft']);
+    }
+});
+
+test('A stalled chat times out once and preserves the next draft', async () => {
+    for (const stallAfterHeaders of [false, true]) {
+        let signal;
+        const slow = opts => {
+            signal = opts.signal;
+            const wait = new Promise((resolve, reject) => {
+                signal?.addEventListener('abort', () => reject(signal.reason), { once: true });
+            });
+            return stallAfterHeaders ? Promise.resolve({ ok: true, json: () => wait }) : wait;
+        };
+        const { input, button, requests, bubbles, timers, submit } = fixture([
+            slow, () => Promise.resolve(response('Next reply'))
+        ]);
+        input.value = 'Initial question';
+        const first = submit();
+        input.value = 'Unsent draft';
+        assert.equal(button.disabled, true);
+        assert.equal(timers.size, 1);
+        const [{ task, delay }] = timers.values();
+        assert.equal(delay, 10000);
+        assert.equal(signal.aborted, false);
+        task();
+        await first;
+        assert.equal(signal.aborted, true);
+        assert.equal(button.disabled, false);
+        assert.equal(timers.size, 0);
+        assert.equal(input.value, 'Unsent draft');
+        assert.deepEqual(requests, ['Initial question']);
+        assert.match(bubbles[1].children[0].textContent, /timed out/i);
+        await submit();
+        assert.deepEqual(requests, ['Initial question', 'Unsent draft']);
+        assert.match(bubbles[3].children[0].textContent, /Next reply/);
+        assert.equal(timers.size, 0);
     }
 });
