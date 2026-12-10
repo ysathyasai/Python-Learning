@@ -64,3 +64,33 @@ jobs:
       - name: Run offline game API tests
         working-directory: TicTacToe-AI
         run: python -m unittest -v test_app test_search
+
+  chatbot-api:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Chatbot/app.py
+            /Chatbot/requirements.txt
+            /Chatbot/test_chat.py
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Verify exact chatbot source checkout
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          test ! -e TicTacToe-AI
+      - name: Install chatbot dependency
+        run: |
+          python -m pip install --only-binary=:all: -r Chatbot/requirements.txt
+      - name: Run offline chatbot tests
+        working-directory: Chatbot
+        run: python -m unittest -v test_chat
