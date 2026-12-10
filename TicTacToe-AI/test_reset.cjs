@@ -41,7 +41,7 @@ function fixture(responses) {
             const next = responses.shift();
             assert.ok(next, 'unexpected request ' + url);
             assert.equal(url, next.url);
-            return next.reply;
+            return Promise.resolve(next.reply).then(response => ({ ok: true, ...response }));
         }
     });
     vm.runInContext(script, context);
@@ -122,4 +122,47 @@ test('One move request is sent while a turn is pending', async () => {
     await context.handleCellClick(2);
     assert.equal(calls.filter(url => url === '/make-move').length, 2);
     assert.deepEqual(cells.map(cell => cell.textContent), next);
+});
+
+test('A failed start restores symbol choice and clears the spinner', async () => {
+    const failure = { url: '/make-move', reply: { ok: false, json: async () => ({ error: 'Unavailable' }) } };
+    const { context, selection, loading, outcome, turn } = fixture([symbolSuccess(), failure, symbolSuccess()]);
+    await context.selectSymbol('O');
+    assert.equal(selection.classList.contains('active'), true);
+    assert.equal(loading.classList.contains('active'), false);
+    assert.match(outcome.textContent, /choose a symbol again/i);
+    assert.equal(turn.textContent, 'Choose your symbol to start');
+    await context.selectSymbol('X');
+    assert.equal(selection.classList.contains('active'), false);
+    assert.equal(outcome.textContent, '');
+});
+
+test('A failed move clears loading and permits a retry', async () => {
+    const failure = { url: '/make-move', get reply() { return Promise.reject(new Error('Offline')); } };
+    const next = ['X', 'O', ...blank.slice(2)];
+    const success = { url: '/make-move', reply: { json: async () => ({ board: next, gameOver: false, currentPlayer: 'X' }) } };
+    const { context, cells, loading, outcome } = fixture([symbolSuccess(), failure, success]);
+    await context.selectSymbol('X');
+    await context.handleCellClick(0);
+    assert.equal(loading.classList.contains('active'), false);
+    assert.equal(outcome.className, 'status error');
+    assert.match(outcome.textContent, /try again or choose new game/i);
+    assert.deepEqual(cells.map(cell => cell.textContent), blank);
+    await context.handleCellClick(0);
+    assert.equal(outcome.textContent, '');
+    assert.deepEqual(cells.map(cell => cell.textContent), next);
+});
+
+test('An old failure cannot interrupt the new game', async () => {
+    const pending = delayed('/set-symbol');
+    const { context, selection, outcome, turn } = fixture([pending, symbolSuccess()]);
+    const old = context.selectSymbol('O');
+    await pending.ready;
+    context.resetGame();
+    await context.selectSymbol('X');
+    pending.complete({ error: 'Old error' });
+    await old;
+    assert.equal(selection.classList.contains('active'), false);
+    assert.equal(outcome.textContent, '');
+    assert.equal(turn.textContent, 'Current turn: X');
 });
