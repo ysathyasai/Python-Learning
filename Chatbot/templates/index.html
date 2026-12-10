@@ -104,7 +104,7 @@
           <div class="muted">Local rule-based demo</div>
         </div>
         <!-- Dark mode toggle button (sun/moon) -->
-        <button id="mode-toggle" class="mode-toggle" aria-pressed="false" title="Toggle dark mode">🌙</button>
+        <button id="mode-toggle" class="mode-toggle" aria-label="Dark mode" aria-pressed="false" title="Toggle dark mode">🌙</button>
       </div>
 
       <!-- Messages area where conversation bubbles will appear -->
@@ -213,16 +213,23 @@
         }
       }
 
-      // Initialize from localStorage (default false)
-      const stored = localStorage.getItem(storageKey);
-      const initialDark = stored === '1' || stored === 'true';
-      applyMode(initialDark);
+      let isDark = false;
+      try {
+        const stored = localStorage.getItem(storageKey);
+        isDark = stored === '1' || stored === 'true';
+      } catch {
+        // Storage may be unavailable; the page theme still works.
+      }
+      applyMode(isDark);
 
-      // Toggle on click and persist
       toggle.addEventListener('click', () => {
-        const isDark = document.body.classList.toggle('dark');
-        localStorage.setItem(storageKey, isDark ? '1' : '0');
+        isDark = !isDark;
         applyMode(isDark);
+        try {
+          localStorage.setItem(storageKey, isDark ? '1' : '0');
+        } catch {
+          // Keep the page theme without saving a preference.
+        }
       });
     })();
   </script>

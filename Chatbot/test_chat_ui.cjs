@@ -12,7 +12,10 @@ const closingTag = chunks[1].indexOf('</script>');
 assert.ok(closingTag >= 0, 'missing chatbot script closing tag');
 const script = chunks[1].slice(0, closingTag);
 
-function fixture(replies) {
+function fixture(replies, storage = { getItem: () => null, setItem() {} }) {
+    const classes = new Set();
+    const attributes = new Map();
+    let toggleTheme;
     const input = { value: '', focus() {} };
     const button = { disabled: false };
     const requests = [];
@@ -29,15 +32,22 @@ function fixture(replies) {
         'message-input': input,
         'send-message': button,
         messages: { appendChild(bubble) { bubbles.push(bubble); } },
-        'mode-toggle': { setAttribute() {}, addEventListener() {} }
+        'mode-toggle': {
+            setAttribute(name, value) { attributes.set(name, value); },
+            addEventListener(event, listener) { assert.equal(event, 'click'); toggleTheme = listener; }
+        }
     };
     vm.runInNewContext(script, {
         document: {
             getElementById: id => elements[id],
             createElement: () => ({ children: [], append(...children) { this.children.push(...children); } }),
-            body: { classList: { remove() {} } }
+            body: { classList: {
+                add: name => classes.add(name),
+                remove: name => classes.delete(name),
+                toggle(name) { return classes.has(name) ? (classes.delete(name), false) : (classes.add(name), true); }
+            } }
         },
-        localStorage: { getItem: () => null },
+        localStorage: storage,
         window: { addEventListener() {} },
         console: { error() {} },
         AbortController,
@@ -53,7 +63,7 @@ function fixture(replies) {
             return replies.shift()(opts);
         }
     });
-    return { input, button, requests, bubbles, timers, submit: () => submit({ preventDefault() {} }) };
+    return { input, button, requests, bubbles, timers, classes, attributes, toggleTheme, submit: () => submit({ preventDefault() {} }) };
 }
 
 const response = reply => ({ ok: true, json: async () => ({ reply }) });
@@ -134,4 +144,34 @@ test('A stalled chat times out once and preserves the next draft', async () => {
         assert.match(bubbles[3].children[0].textContent, /Next reply/);
         assert.equal(timers.size, 0);
     }
+});
+
+test('Dark mode still changes when preference storage is blocked', async () => {
+    const blocked = () => { throw new Error('Storage blocked'); };
+    const { input, submit, classes, attributes, toggleTheme, bubbles } =
+        fixture([() => Promise.resolve(response('Still here'))], { getItem: blocked, setItem: blocked });
+    assert.equal(classes.has('dark'), false);
+    assert.equal(attributes.get('aria-pressed'), 'false');
+    toggleTheme();
+    assert.equal(classes.has('dark'), true);
+    assert.equal(attributes.get('aria-pressed'), 'true');
+    toggleTheme();
+    assert.equal(classes.has('dark'), false);
+    assert.equal(attributes.get('aria-pressed'), 'false');
+    input.value = 'Hello';
+    await submit();
+    assert.equal(bubbles[1].children[0].textContent, 'Still here');
+});
+
+test('Dark mode restores and updates a saved preference when available', () => {
+    const values = new Map([['chat_dark_mode', '1']]);
+    const { classes, attributes, toggleTheme } = fixture([], {
+        getItem: key => values.get(key),
+        setItem: (key, value) => values.set(key, value)
+    });
+    assert.equal(classes.has('dark'), true);
+    assert.equal(attributes.get('aria-pressed'), 'true');
+    toggleTheme();
+    assert.equal(classes.has('dark'), false);
+    assert.equal(values.get('chat_dark_mode'), '0');
 });
