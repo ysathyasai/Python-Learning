@@ -132,6 +132,7 @@
       messages.scrollTop = messages.scrollHeight;
     }
 
+    const CHAT_TIMEOUT_MS = 10000;
     let sending = false;
     const sendButton = document.getElementById('send-message');
 
@@ -151,12 +152,15 @@
       input.value = '';
       input.focus();
 
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), CHAT_TIMEOUT_MS);
       // Send the message to the backend using fetch. Expect JSON {reply: '...'}
       try {
         const resp = await fetch('/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message: message })
+          body: JSON.stringify({ message: message }),
+          signal: controller.signal
         });
 
         if (!resp.ok) {
@@ -168,10 +172,14 @@
         const data = await resp.json();
         appendMessage(data.reply, 'bot');
       } catch (err) {
-        // Network or unexpected error
-        appendMessage('Network error: could not reach the server.', 'bot');
-        console.error(err);
+        if (controller.signal.aborted) {
+          appendMessage('The reply timed out. You can send a new message or ask again.', 'bot');
+        } else {
+          appendMessage('Network error: could not reach the server.', 'bot');
+          console.error(err);
+        }
       } finally {
+        clearTimeout(timeout);
         sending = false;
         sendButton.disabled = false;
       }
