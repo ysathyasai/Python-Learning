@@ -25,7 +25,13 @@ def get_bot_response(message: str) -> str:
     This implementation does not consult an external dataset. It uses a
     prioritized if/elif/else chain to produce one reply per message.
     """
-    msg = (message or '').lower().strip()
+    original = (message or '').strip()
+    # An explicit echo command takes priority over words inside its payload.
+    echo = re.match(r"(?:repeat after me|say)\s+(.+)", original, re.IGNORECASE | re.DOTALL)
+    if echo:
+        return f"You asked me to say: {echo.group(1)}"
+
+    msg = original.lower()
 
     # quick empty guard
     if not msg:
@@ -86,7 +92,6 @@ def get_bot_response(message: str) -> str:
 
     # prepare matchers used by some branches
     math_match = re.search(r"what(?:'s| is)?\s+(-?\d+(?:\.\d+)?)\s*([+\-*/x×])\s*(-?\d+(?:\.\d+)?)", msg)
-    echo_match = re.search(r"\b(?:repeat after me|say)\s+(.+)", msg)
 
     # 1) Greetings
     if re.search(r"\b(hi|hello|hey|hiya|good\s(morning|afternoon|evening))\b", msg):
@@ -176,11 +181,6 @@ def get_bot_response(message: str) -> str:
     # 15) Privacy-safe replies to personal info requests
     elif re.search(r"\b(age|how old are you|phone|address|social security|ssn|email)\b", msg):
         return "I don't share personal or private information. I'm a simple demo chatbot."
-
-    # 16) Echo / repeat
-    elif echo_match:
-        to_say = echo_match.group(1).strip()
-        return f"You asked me to say: {to_say}"
 
     # 17) Ask for example conversation or sample commands
     elif re.search(r"\b(example|sample|commands|usage)\b", msg):
